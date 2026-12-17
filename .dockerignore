@@ -1,0 +1,8 @@
+**
+!backend/
+!backend/pom.xml
+!backend/Dockerfile
+!backend/src/
+!backend/src/**
+!frontend/
+!frontend/**

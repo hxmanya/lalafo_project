@@ -1,0 +1,47 @@
+databases:
+  - name: lalafo-stay-db
+    plan: free
+    region: frankfurt
+    databaseName: lalafo_short_stay
+    user: stay_app
+    postgresMajorVersion: "17"
+    ipAllowList: []
+
+services:
+  - type: web
+    name: lalafo-short-stay
+    runtime: docker
+    region: frankfurt
+    plan: free
+    branch: feature/bishkek-booking
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    autoDeployTrigger: commit
+    envVars:
+      - key: DB_HOST
+        fromDatabase:
+          name: lalafo-stay-db
+          property: host
+      - key: DB_PORT
+        fromDatabase:
+          name: lalafo-stay-db
+          property: port
+      - key: DB_NAME
+        fromDatabase:
+          name: lalafo-stay-db
+          property: database
+      - key: DB_USER
+        fromDatabase:
+          name: lalafo-stay-db
+          property: user
+      - key: DB_PASSWORD
+        fromDatabase:
+          name: lalafo-stay-db
+          property: password
+      - key: JWT_SECRET
+        generateValue: true
+      - key: APP_DEMO
+        value: "true"
+      - key: JAVA_TOOL_OPTIONS
+        value: "-Xms64m -Xmx256m -XX:ActiveProcessorCount=2"

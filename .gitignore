@@ -1,0 +1,40 @@
+# Java / build
+*.class
+*.jar
+*.war
+target/
+build/
+out/
+.gradle/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.classpath
+.project
+.settings/
+
+# Node
+node_modules/
+dist/
+
+# Secrets and logs
+.env
+*.log
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Environment files and local secrets
+.env.*
+!.env.example
+application-local.properties
+
+# Database backups
+*.dump
+*.backup
+*.bak
+*.sql.gz
+.stay/
