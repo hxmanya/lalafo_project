@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Квартиры посуточно в Бишкеке · lalafo</title>
+<link rel="stylesheet" href="vendor/leaflet.css"><link rel="stylesheet" href="style.css?v=16"></head>
+<body class="browse"><main class="wrap">
+<form id="filters">
+<div class="finder">
+  <span class="category">Посуточная аренда</span>
+  <div class="location"><input type="search" id="q" aria-label="Адрес, район или ориентир" autocomplete="off" placeholder="Я ищу адрес, район или ориентир…"><div id="places" class="choices"></div></div>
+  <button class="find">Поиск</button>
+</div>
+<div class="crumbs">lalafo　›　Недвижимость　›　Посуточная аренда　›　Квартиры посуточно</div>
+<h1>Посуточная аренда квартир — Бишкек</h1>
+<div id="error" role="alert"></div>
+<div class="explore">
+<button type="button" id="filterToggle" aria-controls="facets" aria-expanded="false">Фильтры</button>
+<aside class="facets box" id="facets">
+<label>Источник<select id="source">
+<option value="">Все объявления</option><option value="online">Собственные объявления сайта</option>
+<option value="lalafo">Lalafo · демо</option></select></label>
+<h2>Даты поездки</h2>
+<div class="trip"><label>Заезд<input type="date" id="checkIn"></label><label>Выезд<input type="date" id="checkOut"></label></div>
+<label class="switch"><span>Свободно на мои даты<small>Скрыть занятые</small></span><input id="free" type="checkbox" checked></label>
+<h2>Цена за ночь</h2>
+<div class="two"><input aria-label="Цена от, сом" type="number" id="minPrice" min="0" placeholder="От, сом"><input aria-label="Цена до, сом" type="number" id="maxPrice" min="1" placeholder="До, сом"></div>
+<div class="guestRow"><label for="guests">Гости</label><div class="stepper"><button type="button" id="less" aria-label="Уменьшить число гостей">−</button><input type="number" id="guests" min="1" max="30" value="1" required><button type="button" id="more" aria-label="Увеличить число гостей">+</button></div></div>
+<h2>О квартире</h2>
+<label>Количество комнат<select id="rooms"><option value="">Любое</option><option value="1">1 комната</option><option value="2">2 комнаты</option><option value="3">3 комнаты</option><option value="4">4 и больше</option></select></label>
+<label>Минимальная площадь, м²<input id="area" type="number" min="1" max="10000" placeholder="От"></label>
+<details id="amenityGroup"><summary>Удобства</summary>
+<label class="check"><input type="checkbox" id="wifi">Wi-Fi или интернет</label>
+<label class="check"><input type="checkbox" id="ac">Кондиционер</label>
+<label class="check"><input type="checkbox" id="washing">Стиральная машина</label>
+<label class="check"><input type="checkbox" id="linen">Постельное бельё</label>
+<label class="check"><input type="checkbox" id="parking">Парковка</label>
+<label>Свои условия<input type="search" id="keywords" maxlength="120" placeholder="Балкон, утюг"></label>
+<small class="muted">Через запятую. Ищем все слова в названии, описании и удобствах.</small>
+</details>
+<details id="ruleGroup"><summary>Условия проживания</summary>
+<label class="check"><input type="checkbox" id="children">Можно с детьми</label>
+<label class="check"><input type="checkbox" id="pets">Можно с животными</label>
+<label class="check"><input type="checkbox" id="contactless">Бесконтактное заселение</label>
+<label class="check"><input type="checkbox" id="noDeposit">Без залога</label>
+<label class="check"><input type="checkbox" id="withPhoto">Только с фото</label>
+</details>
+<h2>Для командировки</h2>
+<label class="check"><input id="docs" type="checkbox">Документы для бухгалтерии</label>
+<label class="check"><input id="workspace" type="checkbox">Рабочее место</label>
+<label class="check"><input id="near" type="checkbox">До 2 км от центра</label>
+<button class="full">Показать квартиры</button>
+<a class="resetFilters" data-route="index">Сбросить все фильтры</a>
+</aside>
+<section class="results"><div class="toolbar"><span id="count">Загрузка…</span>
+<select aria-label="Сортировка" id="sort"><option value="price">Сначала дешевле</option><option value="distance">Ближе к центру</option></select>
+<button id="mapToggle" type="button" aria-pressed="false"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg><span>На карте</span></button></div>
+<section class="geo" hidden><div id="map"></div><div class="scale" id="scale"></div>
+<div class="small muted">Расположение примерное. Общие точки города и районов отмечены в карточках. Оценка цены показана при наличии данных.</div></section>
+<p class="small muted" id="sourceNote" hidden></p>
+<div id="cards" class="cards"></div>
+<button type="button" id="showMore" class="ghost full" hidden>Показать ещё</button></section>
+</div></form></main>
+
+<script src="vendor/leaflet.js"></script><script src="config.js"></script><script src="common.js?v=16"></script><script src="catalog.js?v=16"></script><script src="list.js?v=16"></script></body></html>

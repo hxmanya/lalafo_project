@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Запрос на бронь · lalafo</title>
+  <link rel="stylesheet" href="style.css?v=16">
+</head>
+<body>
+<main class="wrap">
+  <p class="small muted" style="margin-top:14px"><a href="#" id="back">← К объявлению</a></p>
+  <h1>Запрос на бронь</h1>
+  <div class="listing-grid">
+    <form class="box" id="form" novalidate>
+      <h2>Ваша поездка</h2>
+      <div class="summary"><div class="line"><span>Даты</span><b id="dates"></b></div><div class="line"><span>Гости</span><b id="guestsLbl"></b></div></div>
+
+      <h2 style="margin-top:18px">Контакты</h2>
+      <div class="two">
+        <div><label for="name">Ваше имя</label><input id="name" maxlength="60" autocomplete="name" placeholder="Бекзат"></div>
+        <div><label for="phone">Телефон для связи</label><input id="phone" type="tel" autocomplete="tel" placeholder="+996 555 123 456"></div>
+      </div>
+      <label for="comment">Комментарий хозяину</label>
+      <textarea id="comment" maxlength="300" placeholder="Приеду около 18:00. Нужен ранний заезд?"></textarea>
+
+      <h2 style="margin-top:18px">Для командировки</h2>
+      <label class="check"><input type="checkbox" id="needDocs"> <span>Нужны документы для бухгалтерии<br><span class="muted small">Хозяин подготовит чек и акт для отчёта о командировке</span></span></label>
+
+      <div class="note">⏱ <span>Хозяин подтвердит запрос в течение 1 часа. Если не ответит — даты освободятся, и мы сразу покажем похожие свободные квартиры. Оплата при заселении.</span></div>
+      <p class="small muted">Подтверждённую бронь можно отменить не позднее чем за два календарных дня до заезда по Бишкеку.</p><div id="msg"></div>
+    </form>
+
+    <aside class="box sticky">
+      <div class="card-photo" id="photo" style="border-radius:12px;min-height:150px"></div>
+      <p><b id="title"></b></p>
+      <div class="breakdown" id="breakdown"></div>
+      <button class="full" id="send" disabled>Отправить запрос</button>
+    </aside>
+  </div>
+</main>
+
+<script src="config.js"></script>
+<script src="common.js?v=16" data-private="book"></script>
+</body>
+</html>

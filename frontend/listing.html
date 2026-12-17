@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Квартира посуточно · lalafo</title>
+  <link rel="stylesheet" href="vendor/leaflet.css"><link rel="stylesheet" href="style.css?v=16">
+</head>
+<body>
+<main class="wrap">
+  <p class="small muted" style="margin-top:14px"><a href="#" id="back">← К списку</a></p>
+  <div class="listing-grid">
+    <section>
+      <div class="photos" id="photos"></div>
+      <div class="box" style="margin-top:14px">
+        <div class="price" id="price"></div>
+        <h1 style="margin:6px 0" id="title">Загрузка…</h1>
+        <div class="row-gap" id="tags"></div><div id="savePlace"></div>
+        <a class="reviewJump" href="#reviews" id="reviewJump">Отзывы гостей</a><div class="host" id="host"></div>
+
+        <div id="profile"></div>
+        <h2>Расположение</h2><div id="near"></div>
+        <p class="small muted" id="locationHint">Примерное расположение · точный адрес после подтверждения</p>
+        <div id="homeMap" aria-label="Примерное расположение квартиры"></div>
+      </div>
+      <section id="reviews" class="box reviews" aria-labelledby="reviewsHeading"></section>
+    </section>
+
+    <aside class="box sticky">
+      <div><b class="price" id="sidePrice"></b> <span class="muted small" id="sideSub"></span></div>
+      <div id="amen"></div>
+      <button type="button" id="dates" popovertarget="calendar">
+        <small>Заезд и выезд</small>
+        <span id="inLbl">Выберите даты</span> <span id="outLbl"></span>
+      </button>
+      <div id="calendar" popover>
+        <div class="cal-nav"><button class="ghost" id="prev" aria-label="Предыдущий месяц">‹</button>
+          <b id="step"></b><button class="ghost" id="next" aria-label="Следующий месяц">›</button></div>
+        <div class="months"><div id="m1"></div><div id="m2"></div></div>
+        <div id="calError" role="alert"></div>
+        <div class="cal-nav"><button class="ghost" id="resetDates">Сбросить</button>
+        <button popovertarget="calendar" popovertargetaction="hide">Закрыть</button></div>
+      </div>
+      <label>Гости</label>
+      <select id="guests"></select>
+      <div class="breakdown" id="breakdown"></div>
+      <button class="full" id="go" disabled>Выберите даты</button>
+      <div class="note">⏱ <span>Хозяин отвечает в течение 1 часа. Оплата при заселении — Lalafo деньги не берёт.</span></div>
+      <div id="msg"></div>
+    </aside>
+  </div>
+</main>
+<div class="mbar" id="mbar"><div><b id="mTotal">Выберите даты</b><div class="muted small" id="mSub">Заезд и выезд</div></div><button id="mGo" disabled>Запросить</button></div>
+
+<script src="profile.js?v=16"></script><script src="vendor/leaflet.js"></script><script src="config.js"></script>
+<script src="common.js?v=16"></script>
+<script src="listing.js?v=16"></script>
+</body>
+</html>

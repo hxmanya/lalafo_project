@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Новое объявление · lalafo</title><link rel="stylesheet" href="style.css?v=16"></head>
+<body><main class="wrap compact"><h1>Новое объявление</h1><a data-route="host">← Мои квартиры</a>
+<form id="editor" class="box">
+<label>Заголовок<input id="title" required minlength="4" maxlength="120" placeholder="Светлая студия с балконом"></label>
+<label>Район или микрорайон<input id="district" minlength="2" maxlength="60" placeholder="Джал" required></label>
+<label>Точный адрес дома в Бишкеке<input id="address" required autocomplete="off" placeholder="Улица и номер дома"></label>
+<div id="places" class="choices"></div><div class="small muted" id="hint">Выберите дом из подсказок 2ГИС</div>
+<label>Квартира, этаж и ориентир для гостя<input id="details" maxlength="200"></label>
+<p class="small muted">Точный адрес и телефон увидит только гость с подтверждённой бронью. Не указывайте их в заголовке и районе.</p>
+<div class="two"><label>Комнат<input id="rooms" type="number" min="1" max="20" value="1" required></label>
+<label>Максимум гостей<input id="maxGuests" type="number" min="1" max="30" value="2" required></label></div>
+<div class="two"><label>Вс–чт, сом<input id="weekdayPrice" type="number" min="300" max="100000" required></label>
+<label>Пт–сб, сом<input id="weekendPrice" type="number" min="300" max="100000" required></label></div>
+<label>Фото по ссылке (необязательно)<input type="url" id="photo" placeholder="https://…"></label>
+<label class="check"><input type="checkbox" id="docsForAccounting">Документы для бухгалтерии</label>
+<label class="check"><input type="checkbox" id="workspace">Рабочее место</label>
+<h2>Удобства</h2><div id="extras"></div>
+<label>Другие удобства через запятую<input id="custom" placeholder="Например, детская кроватка"></label>
+<p class="muted small">Описание и правила видны всем. Не указывайте телефон и точный адрес.</p>
+<div id="profile"></div>
+<button class="full" id="save">Опубликовать</button></form><p id="error" role="alert"></p></main>
+<script src="profile.js?v=16"></script><script src="config.js"></script><script src="common.js?v=16" data-private="edit"></script></body></html>
