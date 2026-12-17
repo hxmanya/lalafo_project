@@ -13,7 +13,7 @@ services:
     runtime: docker
     region: frankfurt
     plan: free
-    branch: feature/bishkek-booking
+    branch: main
     dockerfilePath: ./backend/Dockerfile
     dockerContext: .
     healthCheckPath: /api/health
