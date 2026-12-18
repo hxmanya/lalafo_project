@@ -31,6 +31,28 @@ await call('/host/listings',host,edit,400);
 for(const token of [null,'invalid']){
   await call('/host/listings',token,{...edit,placeId:place.id},401);
 }
+await call('/host/listings',host,{...edit,placeId:place.id,percent:101},400);
+const {readFile}=await import('node:fs/promises');
+const cover=await readFile(new URL('./frontend/flats/1.jpg',import.meta.url));
+async function withCover(bytes,token,extra={}){
+  const data=new FormData();
+  data.append('listing',new Blob([JSON.stringify({...edit,placeId:place.id,percent:100,...extra})],{type:'application/json'}));
+  data.append('file',new Blob([bytes],{type:'image/jpeg'}),'cover.jpg');
+  return fetch(base+'/host/listings/with-photo',{method:'POST',body:data,headers:{Authorization:'Bearer '+token}});
+}
+assert.equal((await withCover('not a photo',host)).status,400);
+const uploaded=await withCover(cover,host);
+assert.equal(uploaded.status,200);
+const created=await uploaded.json();
+const url=new URL(created.photos[0],base);
+assert.equal((await fetch(url)).headers.get('content-type'),'image/jpeg');
+assert.equal((await withCover(cover,other,{id:created.id})).status,403);
+const saved=await call('/host/listings',host,{...edit,id:created.id,placeId:place.id});
+assert.equal(saved.photos[0],created.photos[0]);
+assert.equal((await call('/host/listings',host)).find(x=>x.listing.id===created.id).percent,100);
+await call('/host/listings',host,{...edit,id:created.id,placeId:place.id,photo:'https://example.org/test.jpg'});
+assert.equal((await fetch(url)).status,404);
+console.log('Cover OK');
 const apt=await call('/host/listings',host,{...edit,placeId:place.id});
 assert(!JSON.stringify(apt).includes(place.name));
 const id=apt.id;
@@ -100,3 +122,31 @@ for(const page of ['index','listing','auth','host','edit','mine','status','chat'
   if(!['index','listing','auth'].includes(page))assert.ok(html.includes('data-private="'+page+'"'),page);
 }
 console.log('UI OK',version);
+
+// Optional staging profile on the disposable local server.
+if(process.env.TEST_TRIAL==='1'){
+  async function trial(role,path,body,expected=200){
+    const response=await fetch(base+'/trial'+path,{method:body?'POST':'GET',
+      headers:{'X-Demo-Role':role,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
+    assert.equal(response.status,expected,path);
+    const text=await response.text();
+    return text?JSON.parse(text):null;
+  }
+  assert.equal((await fetch(base+'/session',{headers:{'X-Demo-Role':'host'}})).status,401);
+  await trial('other','/session',null,401);
+  const inventory=await trial('host','/host/listings');
+  assert.equal(inventory.filter(x=>x.listing.imported).length,1224);
+  assert.equal((await trial('guest','/host/listings')).length,0);
+  assert.equal((await trial('host','/mine?host=true')).length,0);
+  const unit=inventory.find(x=>x.visible&&x.listing.imported);
+  const test=await trial('guest','/bookings',{...req,listingId:unit.listing.id,guests:1},201);
+  const path='/bookings/'+test.id;
+  assert.equal((await trial('host','/mine?host=true'))[0].id,test.id);
+  await trial('guest',path+'/chat',{text:'Тестовое сообщение'});
+  assert.equal((await trial('host',path+'/chat')).at(-1).text,'Тестовое сообщение');
+  await trial('guest','/host'+path+'/confirm',{},403);
+  await trial('host','/host'+path+'/confirm',{});
+  assert.equal((await trial('guest',path)).status,'CONFIRMED');
+  assert.ok(!(await call('/mine?host=true',host)).some(x=>x.id===test.id));
+  console.log('TRIAL OK');
+}
