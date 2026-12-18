@@ -8,10 +8,17 @@ const DOW_SHORT = ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'];
 const $ = id => document.getElementById(id);
 
 /** Запрос к API. При ошибке бросает Error с текстом от сервера ("Эти даты уже заняты"). */
+function apiUrl(path){
+  return window.API_BASE + (account?.demo ? path.replace(/^\/api\//,'/api/trial/') : path);
+}
+function authHeaders(){
+  if(account?.demo)return {'X-Demo-Role':account.demo};
+  return account ? {Authorization:'Bearer '+account.token} : {};
+}
 async function api(path, options = {}) {
   let res;
   try {
-    res = await fetch(window.API_BASE + path, { headers: { ...(options.body instanceof FormData?{}:{'Content-Type':'application/json'}), ...(account ? {Authorization:'Bearer '+account.token} : {}) }, ...options });
+    res = await fetch(apiUrl(path), { headers: { ...(options.body instanceof FormData?{}:{'Content-Type':'application/json'}), ...authHeaders() }, ...options });
   } catch (e) {
     throw new Error('Сервер недоступен. Запущен ли бэкенд? (' + window.API_BASE + ')');
   }
@@ -21,7 +28,7 @@ async function api(path, options = {}) {
     try { const j = await res.json(); text = j.message || j.error || text; } catch (_) {}
     throw new Error(text);
   }
-  return res.status === 204 ? null : res.json();
+  const body=await res.text(); return body?JSON.parse(body):null;
 }
 
 // ---------- даты ----------
@@ -117,7 +124,7 @@ function renderMonth(el, opts) {
   });
 }
 
-const STATUS_RU = {
+const STATUS_RU = { AWAITING_PAYMENT:'Ждём предоплату',
   PENDING: 'Ждёт ответа хозяина', CONFIRMED: 'Подтверждена', DECLINED: 'Хозяин отклонил',
   EXPIRED: 'Хозяин не ответил', CANCELLED: 'Вы отменили',
 };
@@ -143,7 +150,7 @@ document.querySelectorAll('a[data-route]').forEach(a=>a.href=route(a.dataset.rou
 let account=null;
 try{
   const saved=JSON.parse(sessionStorage.getItem('account'));
-  if(saved?.userId>0 && saved.token)account=saved;
+  if(saved?.userId>0 && (saved.token||['host','guest'].includes(saved.demo)))account=saved;
   else sessionStorage.removeItem('account');
 }catch{sessionStorage.removeItem('account')}
 let redirecting=false;
@@ -155,6 +162,38 @@ function signIn(){
   target.searchParams.set("ui",UI);
   sessionStorage.setItem("back",target.pathname+target.search);
   location.replace(route('auth'));
+}
+function sessionKey(a){return a?.token||a?.demo||null}
+async function quickTest(header){
+  if(account&&!account.demo)return;
+  try{
+    const response=await fetch(window.API_BASE+'/api/features',{cache:'no-store'});
+    if(!response.ok || (await response.json()).trial!==true)return;
+  }catch{return;}
+  const bar=document.createElement('section');
+  bar.className='quickTest';
+  bar.innerHTML='<div><b>Быстрый тест</b><small>Общие демоаккаунты. Не вводите личные данные.</small></div>'+
+    '<button type="button" data-role="host">Арендодатель</button><button type="button" data-role="guest">Гость</button><span role="alert"></span>';
+  for(const button of bar.querySelectorAll('button')){
+    const role=button.dataset.role;
+    button.setAttribute('aria-pressed',String(role===account?.demo));
+    button.onclick=async()=>{
+      bar.querySelectorAll('button').forEach(b=>b.disabled=true);
+      try{
+        const res=await fetch(window.API_BASE+'/api/trial/session',{headers:{'X-Demo-Role':role}});
+        if(!res.ok)throw Error();
+        const user=await res.json();
+        sessionStorage.setItem('account',JSON.stringify({...user,demo:role}));
+        sessionStorage.removeItem('back');
+        location.assign(route(role==='host'?'host':'index'));
+      }catch{
+        bar.querySelector('[role=alert]').textContent='Демовход недоступен. Попробуйте ещё раз.';
+        bar.querySelectorAll('button').forEach(b=>b.disabled=false);
+      }
+    };
+  }
+  if($('login'))$('login').closest('.box').before(bar);
+  else header.after(bar);
 }
 function renderHeader(active){
   const h=document.createElement('header');
@@ -179,6 +218,7 @@ function renderHeader(active){
   if (!document.body.classList.contains('browse') && !/\/(chat|chats|favorites|auth|edit|host)\.html$/.test(location.pathname)) {
     h.insertAdjacentHTML('afterend', '<form class="wrap finder secondary" action="index.html"><span class="category">Посуточная аренда</span><input type="hidden" name="ui" value="'+UI+'"><input name="q" type="search" placeholder="Я ищу…" aria-label="Поиск жилья"><button class="find">Поиск</button></form>');
   }
+  quickTest(h);
   const inbox = h.querySelector(".inbox");
   if(account) {
     startInbox(inbox);
@@ -229,7 +269,7 @@ if(privatePage){
   }
 }
 window.addEventListener('pageshow',event=>{
-  if(event.persisted && (privatePage || (account?.token||null)!==(JSON.parse(sessionStorage.getItem('account'))?.token||null)))location.reload();
+  if(event.persisted && (privatePage || sessionKey(account)!==sessionKey(JSON.parse(sessionStorage.getItem('account')))))location.reload();
 });
 
 function startInbox(root){
@@ -239,7 +279,7 @@ toasts.setAttribute('aria-live','polite');
 document.body.append(toasts);
 const panel = $('inboxPanel');
 const bell = $('bell');
-const key = 'latestNotice:'+account.userId;
+const key = 'latestNotice:'+(account.demo||account.userId);
 let items = [], version = 0, loading = false, signature = '';
 
 function destination(n) {
@@ -369,4 +409,17 @@ document.addEventListener('click',async e=>{
 });
 window.addEventListener('pageshow',e=>{
   if(e.persisted&&account)fetchFavorites().catch(()=>{});
+});
+
+function quoteTerms(q) {
+  const amount=Math.round(q.total*q.percent/100);
+  return amount?'<p class="safe">После одобрения · '+q.percent+'% — '+money(amount)+'<br>При заселении — '+money(q.total-amount)+'<br>Демо · бесплатная отмена по '+fmtDate(addDays(parseIso(q.checkIn),-2))+' включительно (Бишкек). Затем предоплата переходит хозяину.</p>':'<p class="small">Без предоплаты · расчёт при заселении</p>';
+}
+
+// Keep both listing forms in the same integer range, including pasted values.
+document.addEventListener('input',e=>{
+  const field=e.target;
+  if(field.matches('#percent,#popup input[name="rate"]') && field.value!==''){
+    field.value=String(Math.min(100,Math.max(0,Math.trunc(field.valueAsNumber))));
+  }
 });

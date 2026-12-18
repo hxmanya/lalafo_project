@@ -119,6 +119,7 @@ function drawQuote() {
   $('breakdown').innerHTML = Object.values(groups).map(g =>
     `<div><span>${g.price.toLocaleString('ru-RU')} × ${g.count} ${nightsWord(g.count)} (${g.weekend ? 'пт–сб' : 'будни'})</span><span>${money(g.price * g.count)}</span></div>`
   ).join('') + `<div class="total"><span>Итого за ${q.nights} ${nightsWord(q.nights)}</span><span>${money(q.total)}</span></div>`;
+  $('breakdown').insertAdjacentHTML('beforeend',quoteTerms(q));
   btn.disabled = !q.available;
   btn.textContent = q.available ? 'Запросить бронь' : 'Даты заняты';
   $('mTotal').textContent = money(q.total);

@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Новое объявление · lalafo</title><link rel="stylesheet" href="style.css?v=16"></head>
+<title>Новое объявление · lalafo</title><link rel="stylesheet" href="style.css?v=23"></head>
 <body><main class="wrap compact"><h1>Новое объявление</h1><a data-route="host">← Мои квартиры</a>
 <form id="editor" class="box">
 <label>Заголовок<input id="title" required minlength="4" maxlength="120" placeholder="Светлая студия с балконом"></label>
@@ -13,7 +13,14 @@
 <label>Максимум гостей<input id="maxGuests" type="number" min="1" max="30" value="2" required></label></div>
 <div class="two"><label>Вс–чт, сом<input id="weekdayPrice" type="number" min="300" max="100000" required></label>
 <label>Пт–сб, сом<input id="weekendPrice" type="number" min="300" max="100000" required></label></div>
-<label>Фото по ссылке (необязательно)<input type="url" id="photo" placeholder="https://…"></label>
+<label>Предоплата за бронь, %<input id="percent" type="number" min="0" max="100" step="1" value="0" required aria-describedby="percentHint"></label>
+<p class="small muted" id="percentHint">0% — без предоплаты. После одобрения заявки гость вносит указанный процент от всей суммы. Остаток — при заселении. Изменения действуют только для новых заявок.</p>
+<fieldset class="coverChoice"><legend>Фото квартиры</legend>
+<label>Выбрать с устройства<input type="file" id="coverFile" accept="image/jpeg,image/png,image/webp"></label>
+<p class="small muted">JPG, PNG или WebP до 10 МБ. Фото станет обложкой объявления.</p>
+<img id="coverPreview" hidden alt="Предпросмотр обложки">
+<p id="coverMessage" role="status"></p>
+<label>Или вставить ссылку<input type="url" id="photo" placeholder="https://…"></label></fieldset>
 <label class="check"><input type="checkbox" id="docsForAccounting">Документы для бухгалтерии</label>
 <label class="check"><input type="checkbox" id="workspace">Рабочее место</label>
 <h2>Удобства</h2><div id="extras"></div>
@@ -21,4 +28,4 @@
 <p class="muted small">Описание и правила видны всем. Не указывайте телефон и точный адрес.</p>
 <div id="profile"></div>
 <button class="full" id="save">Опубликовать</button></form><p id="error" role="alert"></p></main>
-<script src="profile.js?v=16"></script><script src="config.js"></script><script src="common.js?v=16" data-private="edit"></script></body></html>
+<script src="profile.js?v=23"></script><script src="config.js"></script><script src="common.js?v=23" data-private="edit"></script></body></html>

@@ -80,10 +80,11 @@ function groupPopup(rows){
 
 function drawMarkers(items){
   markers.clear();
+  const compact=map.getZoom()<15;
   const groups=[];
   for(const c of items){
     const pixel=map.latLngToLayerPoint(point(c));
-    let group=groups.find(g=>Math.abs(g.pixel.x-pixel.x)<88&&Math.abs(g.pixel.y-pixel.y)<42);
+    let group=groups.find(g=>Math.abs(g.pixel.x-pixel.x)<(compact?29:88)&&Math.abs(g.pixel.y-pixel.y)<(compact?29:42));
     if(!group){
       group={pixel,items:[]};
       groups.push(group);
@@ -95,9 +96,9 @@ function drawMarkers(items){
     const c=rows[0],idx=classify(c);
     const value=rate(c);
     const caption=rows.length===1?value:(rate(c)==null?'×'+rows.length:'от '+value+' ×'+rows.length);
-    const html=`<span class="pin" style="background:${colors[idx]||'#fff'}">${caption}</span>`;
+    const html=`<span class="pin ${compact?'mapDot':''}" style="background:${colors[idx]||'#fff'}">${compact?(rows.length>1?rows.length:""):caption}</span>`;
     const marker=L.marker(point(c),{
-      icon:L.divIcon({className:'priceIcon',html,iconSize:[58,38]}),
+      icon:L.divIcon({className:'priceIcon',html,iconSize:compact?[26,26]:[58,38]}),
       title:(labels[idx]?labels[idx]+' · ':'')+money(rate(c))
     }).addTo(pins);
     // Список загружается порциями, но в маркере доступны все объявления группы.

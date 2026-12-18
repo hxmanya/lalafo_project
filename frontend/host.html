@@ -4,58 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Кабинет хозяина · lalafo</title>
-  <link rel="stylesheet" href="style.css?v=16">
+  <link rel="stylesheet" href="style.css?v=23">
 </head>
 <body>
-<main class="wrap">
-  <div class="toolbar"><h1>Кабинет хозяина</h1><a class="btn pink" data-route="edit">+ Новое объявление</a></div>
-  <div id="notices"></div><div id="pending" class="row-gap"></div>
-  <section class="box management" id="management" hidden>
-    <label for="listing">Мои объявления</label>
-    <div class="listingActions">
-      <select id="listing"></select>
-      <a id="edit" class="btn ghost">Редактировать</a>
-      <button type="button" id="visibility" class="grey"></button>
-      <button type="button" id="removeListing" class="ghost-pink">Удалить</button>
-    </div>
-    <p id="availability" class="small muted" role="status"></p>
-    <div id="actionError" role="alert"></div>
-  </section>
-  <dialog id="deleteDialog" aria-labelledby="deleteHeading">
-    <h2 id="deleteHeading">Удалить объявление?</h2>
-    <p id="deleteTitle"></p>
-    <p>Квартира исчезнет из поиска и кабинета. Восстановить объявление нельзя. История заявок и чатов сохранится.</p>
-    <div class="actions"><button type="button" class="grey" id="keepListing" autofocus>Отмена</button>
-    <button type="button" class="pink" id="confirmDelete">Удалить навсегда</button></div>
-  </dialog>
-  <div class="listing-grid">
-    <section class="box">
-      <h2>Заявки</h2>
-      <div id="requests"></div>
-    </section>
-    <aside>
-      <div class="box">
-        <h2>Календарь</h2>
-        <p class="muted small">Бронь пришла по телефону или WhatsApp? Нажмите первую и последнюю ночь — гости на Lalafo их больше не выберут.</p>
-        <div class="cal-nav"><button class="ghost small" id="prev">‹</button><button class="ghost small" id="next">›</button></div>
-        <div id="m1"></div>
-        <div class="legend"><span class="lg-free">свободно</span><span class="lg-busy">занято</span><span class="lg-sel">выбрано</span></div>
-        <p class="small" id="range">Выберите первую ночь</p>
-        <div class="actions"><button id="block" disabled>Закрыть</button><button class="ghost" id="unblock" disabled>Открыть</button></div>
-        <div id="calMsg"></div>
-      </div>
-      <div class="box" style="margin-top:14px">
-        <h2>Цены за ночь</h2>
-        <div class="two"><div><label>Будни (вс–чт)</label><input type="number" id="wd" step="100"></div>
-          <div><label>Выходные (пт–сб)</label><input type="number" id="we" step="100"></div></div>
-        <p></p><button class="full ghost" id="savePrices">Сохранить цены</button>
-        <div id="priceMsg"></div>
-      </div>
-    </aside>
-  </div>
-</main>
-
+<main class="desk" hidden><aside id="rail"></aside><section id="office"><div id="head"></div><div id="filters"></div><p id="notice" role="status"></p><div id="workspace"></div></section><dialog class="labDialog" id="popup"></dialog></main>
 <script src="config.js"></script>
-<script src="common.js?v=16" data-private="host"></script>
+<script src="common.js?v=23" data-private="host"></script>
 </body>
 </html>

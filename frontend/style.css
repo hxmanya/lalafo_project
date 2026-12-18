@@ -590,3 +590,120 @@ h2{font-size:21px}
 .facets details input[type=search]{margin-top:10px}
 .demoReviews h3{margin:22px 0 6px}
 .demoReviews .guestReview{padding:14px 0}
+
+.pin.mapDot{min-width:0;width:23px;height:23px;border-radius:50%;padding:0;font-size:10px;box-shadow:0 1px 5px #16213950}
+.safe,.method,.flow{background:#eaf8e9;color:#265f31;border-radius:14px;padding:16px;margin:14px 0;font-size:14px;line-height:1.55;text-align:left}
+.method{display:flex;align-items:center;gap:12px;background:white;border:1px solid var(--line);color:var(--text);margin:7px 0;font-weight:600}
+.method input,.tags input{width:auto;margin:0;accent-color:#49ae4f}
+.method:has(:checked),.tags label:has(:checked){background:#edfaeb;border-color:#61c55d}
+.flow{list-style:none;counter-reset:flow;background:#f6f8fb;color:var(--text)}
+.flow li{padding:6px 0;display:flex;align-items:center;gap:10px}
+.flow li:before{content:"";border:2px solid #60c759;border-radius:50%;width:10px;height:10px}
+.labDialog{width:min(450px,94vw);max-height:89dvh;overflow:auto;border:0;color:var(--text);border-radius:21px;padding:26px;box-shadow:0 20px 80px #0b153122;overflow-wrap:anywhere}
+.labDialog::backdrop{background:#111a3580}
+.labDialog canvas{display:block;margin:18px auto}
+.labDialog input,.labDialog textarea,.labDialog select{margin:6px 0 14px}
+.labDialog h2{margin:6px 0 20px}
+.gold,.stars label{color:#ffb93b}
+.stars,.tags{display:flex;gap:7px;flex-wrap:wrap;margin:14px 0}
+.stars label{position:relative;font-size:32px;cursor:pointer}
+.stars input{opacity:0;position:absolute;inset:0;cursor:pointer}
+.stars label:has(:focus-visible){outline:2px solid green}
+.stars:not(:has(:checked)) label,.stars label:has(:checked)~label{color:#ced3df}
+.tags label{padding:7px 10px;border:1px solid var(--line);border-radius:30px;cursor:pointer}
+.tags input{margin:0 6px 0 0}
+.desk:not([hidden]){display:grid;grid-template-columns:202px minmax(0,1fr);gap:28px;max-width:1510px;margin:26px auto;padding:0 24px 60px}
+.desk #rail,.desk #workspace section{background:white;border:1px solid #e5e9ef;border-radius:18px;padding:21px;min-width:0}
+.desk #rail{align-self:start;position:sticky;top:90px;padding:22px 12px}
+.desk #rail small,.desk #rail h3{padding-left:12px}
+.desk #rail button{background:white;color:#415169;font-weight:500;border-radius:10px;display:block;width:100%;text-align:left;padding:15px 12px;margin:4px 0}
+.desk #rail button.on,.desk #rail button:hover{background:#e8f7e7;color:#22783a;font-weight:700}
+.desk #office{min-width:0}
+.desk #head,.desk #filters{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.desk #head div{margin-right:auto}
+.desk #head h1{margin:3px 0}
+.desk #filters{margin:19px 0}
+.desk #filters>*{width:auto;max-width:260px;font-size:14px}
+.desk small{display:block;color:#66758d;line-height:1.6}
+.desk #notice,.desk #formError{color:#ae2845}
+.desk #workspace{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+.desk #workspace h3{margin:0 0 15px}
+.desk #workspace p,.desk #workspace details{font-size:14px;color:#60718b}
+.desk .scrollGrid{max-height:68vh;overflow:auto}
+.desk table{border-collapse:separate;border-spacing:0;width:100%;font-size:14px;text-align:left}
+.desk th,.desk td{padding:14px 11px;border-bottom:1px solid #edf0f6;min-width:102px}
+.desk th{font-size:12px;position:sticky;top:0;z-index:1;background:#f6f8fb;color:#5e7089}
+.desk td:first-child{min-width:152px;max-width:295px;overflow-wrap:anywhere}
+.desk .plain{background:none;color:#176c4f;padding:5px 0;text-align:left;font-size:14px}
+.desk .bookingState,.desk .slot{display:inline-block;font-size:13px;background:#eff1f7;color:#485a73;padding:9px 12px;border-radius:20px}
+.desk .bookingState.PENDING,.desk .bookingState.AWAITING_PAYMENT,.desk .slot.PENDING,.desk .slot.AWAITING_PAYMENT{color:#995408;background:#fff2da}
+.desk .bookingState.CONFIRMED,.desk .slot.CONFIRMED{background:#ddf6e8;color:#117450}
+.desk .timeline td,.desk .timeline th{padding:2px;min-width:69px;border:none;text-align:center}
+.desk .timeline th{padding:10px 3px}
+.desk .timeline tr>:first-child{position:sticky;left:0;background:white;z-index:2;text-align:left;min-width:180px}
+.desk .timeline th:first-child{z-index:3}
+.desk .slot{background:#f3f8f7;width:100%;height:47px;border-radius:7px;padding:4px;white-space:nowrap;overflow:hidden;max-width:90px;text-overflow:ellipsis}
+.desk .slot.blocked{background:#eeebff;color:#6052af}
+.desk .metrics,.desk .plots{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.desk .metrics section:first-child{background:#ecfaf1!important;border-color:#6ec891!important}
+.desk .metrics strong{display:block;font-size:clamp(18px,1.7vw,28px);margin:12px 0}
+.desk .plots{grid-template-columns:2fr 1fr}
+.desk .bars{display:flex;gap:3px;height:190px;margin:14px 0 30px;background:repeating-linear-gradient(#ebeff5 0 1px,transparent 1px 25%)}
+.desk .bars div{flex:1;position:relative;display:flex;align-items:end;gap:2px}
+.desk .bars i{background:#119570;flex:1;min-height:2px;border-radius:4px 4px 0 0}
+.desk .bars i+i{background:#b8adef}
+.desk .bars small{position:absolute;bottom:-22px;font-size:10px}
+.desk .ring{margin:18px auto;width:132px;height:132px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(#119570 var(--part),#998bdd 0)}
+.desk .ring b{background:white;width:104px;height:104px;display:grid;place-items:center;border-radius:50%;font-size:26px}
+@media(max-width:1000px){
+.desk:not([hidden]){grid-template-columns:minmax(0,1fr);gap:14px;margin-top:12px;padding:0 12px 50px}
+.desk #rail{display:flex;position:static;overflow:auto;gap:6px;padding:5px}
+.desk #rail small,.desk #rail h3{display:none}
+.desk #rail button{width:auto;white-space:nowrap;font-size:14px;padding:10px}
+.desk .metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+.desk .plots{grid-template-columns:minmax(0,1fr)}
+.desk #workspace section{padding:14px}
+.desk #filters>*{max-width:100%}
+.desk .timeline tr>:first-child{min-width:114px;max-width:114px}
+.desk #head a{font-size:13px;padding:10px}
+}
+
+.desk .bookingState{max-width:100%;white-space:normal;overflow-wrap:anywhere;line-height:1.4;font-weight:650;text-align:center;vertical-align:middle}
+.desk td:has(.bookingState){min-width:156px}
+.desk td{overflow-wrap:anywhere;vertical-align:middle}
+.desk .dialogHeading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+.desk .dialogHeading h2{order:-1;margin:0}
+.desk .dialogHeading button{flex:none;width:40px;height:40px;padding:0}
+.desk .metrics strong{overflow-wrap:anywhere}
+.desk .scrollGrid{max-width:100%}
+@media(max-width:760px){
+ .desk .scrollGrid:has(.bookingState){max-height:none}
+ .desk table:has(.bookingState) :is(tbody,tr),.desk table:has(.bookingState){display:block}
+ .desk table:has(.bookingState) thead{display:none}
+ .desk table:has(.bookingState) tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px;padding:14px 0;border-bottom:1px solid var(--line)}
+ .desk table:has(.bookingState) td{min-width:0;max-width:none;padding:0;border:none;align-self:center}
+ .desk table:has(.bookingState) td:nth-child(2),.desk table:has(.bookingState) td:nth-child(3){grid-column:1/-1}
+ .desk table:has(.bookingState) td:last-child{grid-area:1/2;max-width:36vw}
+ .desk table:has(.bookingState) td:nth-child(4){grid-column:1/-1;font-weight:bold}
+ .desk .bookingState{padding:7px 9px;font-size:12px}
+ .desk .labDialog{padding:18px}
+}
+
+#editor .coverChoice{min-width:0;margin:18px 0;border:1px solid var(--line);border-radius:16px;padding:16px}
+#editor .coverChoice legend{padding:0 6px;font-weight:700}
+#editor .coverChoice label{margin:6px 0}
+#editor #coverFile{height:auto;max-width:100%;padding:9px}
+#editor #coverFile::file-selector-button{background:#e8f7e7;color:#276834;font-weight:600;border:0;border-radius:10px;padding:10px;cursor:pointer;margin-right:10px}
+#editor #coverPreview{width:100%;height:185px;object-fit:contain;background:#f5f7fb;border-radius:12px}
+#editor #coverMessage{color:#b22449}
+
+.quickTest{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;padding:10px 16px;background:#f1faee;border-bottom:1px solid #d9ecd4;color:#234c30;font-size:14px}
+.quickTest div{margin-right:12px}
+.quickTest small{display:block;margin-top:3px;font-size:12px}
+.quickTest button{padding:9px 16px;background:white;border:1px solid #9bd495;color:#24763a;font-size:14px}
+.quickTest button:hover,.quickTest button[aria-pressed=true]{background:#25793b;color:white;border-color:#25793b}
+.quickTest [role=alert]:empty{display:none}
+.quickTest [role=alert]{color:#a1293b}
+.compact .quickTest{background:white;border-radius:18px;padding:20px;justify-content:flex-start}
+.compact .quickTest div{flex-basis:100%}
+@media(max-width:690px){.quickTest div{text-align:center;margin:0;flex-basis:100%}.quickTest button{flex:1}}
