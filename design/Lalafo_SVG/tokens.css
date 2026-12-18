@@ -1,0 +1,25 @@
+:root{
+  --green:#60C759;
+  --green-dark:#358733;
+  --green-soft:#EAF8E8;
+  --green-mid:#C5EBCB;
+  --green-dis:#B9E2BF;
+  --pink:#EA3F68;
+  --pink-soft:#FDECEF;
+  --text:#0C132F;
+  --muted:#707992;
+  --line:#E3E5EC;
+  --field:#D9DCE3;
+  --bg:#F0F1F5;
+  --orange:#F5A524;
+  --orange-soft:#FFF4E5;
+  --blue:#2F6FD6;
+  --blue-soft:#EAF5FD;
+  --grey-btn:#ECEEF2;
+  --star:#F5C04A;
+  --white:#FFFFFF;
+  --ph:#DADDE3;
+  --busy:#F2F4F6;
+  --radius-button:22px; --radius-card:14px; --radius-input:10px;
+  --font:Ubuntu,system-ui,sans-serif;
+}
