@@ -22,6 +22,7 @@ async function init() {
   $('needDocs').disabled = !listing.docsForAccounting;
   if (!listing.docsForAccounting) $('needDocs').parentElement.insertAdjacentHTML('beforeend', '<span class="muted small"> — этот хозяин документы не даёт</span>');
   $('breakdown').innerHTML = `<div><span>${q.nights} ${nightsWord(q.nights)}</span><span>${money(q.total)}</span></div><div class="total"><span>Итого</span><span>${money(q.total)}</span></div>`;
+  $('breakdown').insertAdjacentHTML('beforeend',quoteTerms(q));
   $('send').textContent = 'Отправить запрос · ' + money(q.total);
   $('send').disabled = !q.available;
   if (!q.available) msg('Эти даты уже заняты — вернитесь и выберите другие');

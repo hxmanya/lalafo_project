@@ -162,7 +162,7 @@ public class StayService {
             throw bad("Комментарий до 300 символов");
         }
         long pendingByPhone = bookings.values().stream()
-                .filter(b -> b.status() == BookingStatus.PENDING && b.guestPhone().equals(phone))
+                .filter(b -> waiting(b) && b.guestPhone().equals(phone))
                 .count();
         if (pendingByPhone >= MAX_PENDING_PER_PHONE) {
             throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,
@@ -177,6 +177,7 @@ public class StayService {
         Booking b = new Booking(newCode(), l.id(), r.checkIn(), r.checkOut(), q.nights(), guests,
                 name, phone, comment, Boolean.TRUE.equals(r.needDocs()), q.total(),
                 BookingStatus.PENDING, now, now.plus(ttl));
+        payments.put(b.id(), new Settlement(q.percent(), (int)Math.round(q.total()*q.percent()/100.0), "NONE", null));
         bookings.put(b.id(), b);
         notifier.newBooking(b, l);
         return b;
@@ -187,14 +188,14 @@ public class StayService {
         Booking b = booking(bookingId);
         Listing l = listings.get(b.listingId());
         boolean confirmed = b.status() == BookingStatus.CONFIRMED && l.imported()==null;
-        long secondsLeft = b.status() == BookingStatus.PENDING
+        long secondsLeft = waiting(b)
                 ? Math.max(0, Duration.between(Instant.now(), b.expiresAt()).getSeconds()) : 0;
         return new BookingView(b.id(), b.status(), secondsLeft, b,
                 new ListingCard(l, null, b.nights(), b.totalPrice()),
                 confirmed ? addresses.get(l.id()) : null,
                 confirmed ? hostPhones.get(l.id()) : null,
                 confirmed ? homes.get(l.id()).place.name() : null,
-                sameParticipant(b));
+                sameParticipant(b), settlement(b));
     }
 
     /** Похожие свободные варианты на те же даты — когда хозяин отклонил или не ответил. */
@@ -205,7 +206,11 @@ public class StayService {
         return search(b.checkIn(), b.checkOut(), b.guests(), b.needDocs() ? true : null,
                 null, null, null, true, null).stream()
                 .filter(c -> c.listing().id() != original.id())
-                .sorted(Comparator.comparingInt(c -> Math.abs(c.listing().weekdayPrice() - original.weekdayPrice())))
+                .filter(c -> !Long.valueOf(homes.get(c.listing().id()).owner()).equals(guestsByCode.get(b.id())))
+                .filter(c -> km(original,c.listing()) <= 4)
+                .sorted(Comparator.comparing((ListingCard c) -> !original.district().equalsIgnoreCase(c.listing().district()))
+                    .thenComparingDouble(c -> km(original,c.listing()))
+                    .thenComparingInt(c -> Math.abs(c.total()-b.totalPrice())))
                 .limit(limit)
                 .toList();
     }
@@ -214,9 +219,15 @@ public class StayService {
         expireOverdue();
         Booking b = booking(bookingId);
         if (b.status()==BookingStatus.CONFIRMED) {
-            if (LocalDate.now(BISHKEK).isAfter(b.checkIn().minusDays(2)))
+            Settlement payment = settlement(b);
+            if ("DISPUTED".equals(payment.state())) throw bad("Выплата приостановлена до решения по спору");
+            if (payment.arrived()!=null) throw bad("Заселение уже подтверждено");
+            boolean late = LocalDate.now(BISHKEK).isAfter(b.checkIn().minusDays(2));
+            if ("HELD".equals(payment.state())) {
+                payments.put(b.id(),new Settlement(payment.percent(), payment.amount(), late?"FORFEITED":"REFUNDED", null));
+            } else if (late)
                 throw bad("Отмена возможна не позднее чем за два календарных дня до заезда (Бишкек)");
-        } else if (b.status()!=BookingStatus.PENDING) {
+        } else if (!waiting(b)) {
             throw bad("Эту бронь уже нельзя отменить");
         }
         Booking updated = save(b.withStatus(BookingStatus.CANCELLED));
@@ -254,6 +265,11 @@ public class StayService {
         if (b.status() != BookingStatus.PENDING) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Заявка уже обработана: " + b.status());
         }
+        if(newStatus==BookingStatus.CONFIRMED && settlement(b).amount()>0) {
+            return save(new Booking(b.id(), b.listingId(), b.checkIn(), b.checkOut(), b.nights(), b.guests(),
+                    b.guestName(), b.guestPhone(), b.comment(), b.needDocs(), b.totalPrice(),
+                    BookingStatus.AWAITING_PAYMENT, b.createdAt(), Instant.now().plus(Duration.ofMinutes(15))));
+        }
         return save(b.withStatus(newStatus));
     }
 
@@ -279,7 +295,7 @@ public class StayService {
         persist();
     }
 
-    public synchronized Listing updatePrices(long listingId, Integer weekday, Integer weekend) {
+    public synchronized Listing updatePrices(long listingId, Integer weekday, Integer weekend, Integer percent) {
         Listing l = listing(listingId);
         int wd = weekday == null ? l.weekdayPrice() : weekday;
         int we = weekend == null ? l.weekendPrice() : weekend;
@@ -289,6 +305,10 @@ public class StayService {
         Listing updated = new Listing(l.id(), l.title(), l.district(), l.rooms(), l.maxGuests(), wd, we,
                 l.docsForAccounting(), l.workspace(), l.distanceKm(), l.walkMinutes(), l.hostName(),
                 l.photos(), l.amenities(), l.profile(), l.imported());
+        if(percent!=null) {
+            if(percent<0 || percent>100) throw bad("Предоплата от 0 до 100%");
+            rates.put(l.id(), percent);
+        }
         listings.put(l.id(), updated);
         persist();
         return updated;
@@ -303,7 +323,7 @@ public class StayService {
     public synchronized void expireOverdue() {
         Instant now = Instant.now();
         for (Booking b : List.copyOf(bookings.values())) {
-            if (b.status() == BookingStatus.PENDING && now.isAfter(b.expiresAt())) {
+            if (waiting(b) && now.isAfter(b.expiresAt())) {
                 Booking expired = save(b.withStatus(BookingStatus.EXPIRED));
                 notifier.expired(expired, listings.get(b.listingId()));
             }
@@ -326,7 +346,7 @@ public class StayService {
                 available = false;
             }
         }
-        return new Quote(l.id(), checkIn, checkOut, breakdown.size(), breakdown, total, available);
+        return new Quote(l.id(), checkIn, checkOut, breakdown.size(), breakdown, total, available, rates.getOrDefault(l.id(),0));
     }
 
     private boolean isBusy(long listingId, LocalDate night) {
@@ -334,7 +354,7 @@ public class StayService {
             return true;
         }
         for (Booking b : bookings.values()) {
-            boolean active = b.status() == BookingStatus.PENDING || b.status() == BookingStatus.CONFIRMED;
+            boolean active = waiting(b) || b.status() == BookingStatus.CONFIRMED;
             if (active && b.listingId() == listingId
                     && !night.isBefore(b.checkIn()) && night.isBefore(b.checkOut())) {
                 return true;
@@ -498,7 +518,7 @@ public class StayService {
     public record GuestReview(int stars, String text, Set<String> tags, String name, String month, int nights) {}
     public record Edit(Long id, String title, String district, int rooms, int maxGuests,
                        int weekdayPrice, int weekendPrice, boolean docsForAccounting, boolean workspace,
-                       String placeId, String details, String photo, List<String> amenities, Listing.Profile profile) {}
+                       String placeId, String details, String photo, List<String> amenities, Listing.Profile profile, Double percent) {}
 
     private void validateProfile(Listing.Profile p) {
         if (p == null) return;
@@ -531,6 +551,7 @@ public class StayService {
         Long guest = guestsByCode.get(b.id());
         if (guest == null) return;
         String guestTitle = switch (b.status()) {
+            case AWAITING_PAYMENT -> "Одобрено · внесите демо-предоплату";
             case PENDING -> "Заявка отправлена";
             case CONFIRMED -> "Хозяин подтвердил бронь";
             case DECLINED -> "Хозяин отклонил заявку";
@@ -538,6 +559,7 @@ public class StayService {
             case CANCELLED -> "Вы отменили заявку";
         };
         String hostTitle = switch (b.status()) {
+            case AWAITING_PAYMENT -> "Заявка одобрена · ждём предоплату";
             case PENDING -> "Новая заявка от гостя";
             case CONFIRMED -> "Вы подтвердили бронь";
             case DECLINED -> "Вы отклонили заявку";
@@ -545,6 +567,9 @@ public class StayService {
             case CANCELLED -> "Гость отменил заявку";
         };
         String detail = listings.get(b.listingId()).title();
+        if(b.status()==BookingStatus.EXPIRED) guestTitle="Срок заявки истёк";
+        if(b.status()==BookingStatus.CANCELLED && "REFUNDED".equals(settlement(b).state())) guestTitle="Предоплата возвращена";
+        if(b.status()==BookingStatus.CANCELLED && "FORFEITED".equals(settlement(b).state())) guestTitle="Поздняя отмена · предоплата хозяину";
         notifyUser(guest, b, false, b.status().name(), guestTitle, detail);
         notifyUser(homes.get(b.listingId()).owner, b, true, b.status().name(), hostTitle, detail);
     }
@@ -569,9 +594,97 @@ public class StayService {
         return List.copyOf(inbox);
     }
 
+    private final Map<Long,Integer> rates = new HashMap<>();
+    private final Map<String,Settlement> payments = new HashMap<>();
+    private final Map<String,Feedback> feedback = new HashMap<>();
+    public record Settlement(int percent, int amount, String state, Instant arrived) {}
+    public record Feedback(int stars, String text) {}
+    public record Reputation(boolean reviewed, List<Feedback> reviews) {}
+
+    private boolean waiting(Booking b) {
+        return b.status()==BookingStatus.PENDING || b.status()==BookingStatus.AWAITING_PAYMENT;
+    }
+
+    private Settlement settlement(Booking b) {
+        return payments.getOrDefault(b.id(), new Settlement(0,0,"NONE",null));
+    }
+
+    private double km(Listing a, Listing b) {
+        var from=homes.get(a.id()).place();
+        var to=homes.get(b.id()).place();
+        if(from==null || to==null || (b.imported()!=null && "city".equals(b.imported().area()))) return Double.POSITIVE_INFINITY;
+        return Math.hypot((from.lat()-to.lat())*111, (from.lon()-to.lon())*81.5);
+    }
+
+    // Only models the lifecycle of a hold. No account or payment credentials.
+    public synchronized Settlement settle(String code, long user, boolean arrival) {
+        guest(code,user);
+        expireOverdue();
+        Booking b=booking(code);
+        require(!sameParticipant(b));
+        Settlement before=settlement(b);
+        if (!arrival) {
+            if(b.status()!=BookingStatus.AWAITING_PAYMENT || before.amount()<=0) throw bad("Платёж уже обработан или недоступен");
+            payments.put(code,new Settlement(before.percent(),before.amount(),"HELD",null));
+            save(b.withStatus(BookingStatus.CONFIRMED));
+        } else {
+            if(b.status()!=BookingStatus.CONFIRMED || before.arrived()!=null) throw bad("Заселение недоступно");
+            if(before.amount()>0 && !"HELD".equals(before.state())) throw bad("Нет резерва");
+            payments.put(code,new Settlement(before.percent(),before.amount(),before.amount()>0?"RELEASED":"NONE",Instant.now()));
+            String title=listings.get(b.listingId()).title();
+            notifyUser(user,b,false,"ARRIVED","Заселение подтверждено",title);
+            notifyUser(homes.get(b.listingId()).owner(),b,true,"ARRIVED","Гость подтвердил заселение",title);
+            persist();
+        }
+        return payments.get(code);
+    }
+
+    public synchronized void dispute(String code,long uid,String reason,boolean resolve) {
+        guest(code,uid);
+        Booking b=booking(code);
+        Settlement p=settlement(b);
+        if(b.status()!=BookingStatus.CONFIRMED || !p.state().equals(resolve?"DISPUTED":"HELD")) throw bad("Операция недоступна");
+        if(!resolve && (clean(reason).isEmpty() || reason.length()>500)) throw bad("Опишите проблему до 500 символов");
+        payments.put(code,new Settlement(p.percent(),p.amount(),resolve?"REFUNDED":"DISPUTED",null));
+        String event=resolve?"Демо · возврат по спору":"Спор · выплата заморожена";
+        notifyUser(uid,b,false,"DISPUTE",event,listings.get(b.listingId()).title());
+        notifyUser(homes.get(b.listingId()).owner(),b,true,"DISPUTE",event,listings.get(b.listingId()).title());
+        if(resolve) save(b.withStatus(BookingStatus.CANCELLED));
+        else {
+            chats.computeIfAbsent(code,k->new ArrayList<>()).add(new Line(false,"Проблема при заселении · "+clean(reason),Instant.now(),null));
+            persist();
+        }
+    }
+
+    public synchronized Feedback rateGuest(String code,long user,Feedback input) {
+        host(code,user);
+        Booking b=booking(code);
+        require(!sameParticipant(b));
+        if(b.status()!=BookingStatus.CONFIRMED || settlement(b).arrived()==null || feedback.containsKey(code))
+            throw bad("После заселения доступен один отзыв");
+        String text=clean(input.text());
+        if(input.stars()<1 || input.stars()>5 || text.isBlank() || text.length()>500) throw bad("Укажите 1–5 звёзд и комментарий до 500 символов");
+        Feedback value=new Feedback(input.stars(),text);
+        feedback.put(code,value);
+        persist();
+        return value;
+    }
+
+    public synchronized Map<String,Reputation> ratings(long user) {
+        Map<Long,List<Feedback>> byGuest=new HashMap<>();
+        feedback.forEach((id,value)->byGuest.computeIfAbsent(guestsByCode.get(id), k->new ArrayList<>()).add(value));
+        Map<String,Reputation> result=new HashMap<>();
+        for(Booking b:bookings.values()) {
+            if(homes.get(b.listingId()).owner()!=user || sameParticipant(b)) continue;
+            result.put(b.id(),new Reputation(feedback.containsKey(b.id()),byGuest.getOrDefault(guestsByCode.get(b.id()),List.of())));
+        }
+        return result;
+    }
+
+
     private record State(Map<Long,Listing> listings, Map<Long,String> addresses, Map<Long,String> phones,
                          Map<Long,Set<LocalDate>> blocks, Map<String,Booking> bookings, Map<Long,Home> homes,
-                         Map<String,Long> guests, Map<String,List<Line>> chats, Map<String,Review> reviews, Map<Long,List<Notice>> inboxes) {}
+                         Map<String,Long> guests, Map<String,List<Line>> chats, Map<String,Review> reviews, Map<Long,List<Notice>> inboxes, Map<Long,Integer> rates, Map<String,Settlement> payments, Map<String,Feedback> feedback) {}
     private final Map<Long,Home> homes=new HashMap<>();
     private final Map<String,Long> guestsByCode=new HashMap<>();
     private final Map<String,List<Line>> chats=new HashMap<>();
@@ -579,16 +692,32 @@ public class StayService {
     private org.springframework.jdbc.core.JdbcTemplate db;
     private com.fasterxml.jackson.databind.ObjectMapper json;
     private String snapshot;
+    private String prefix="";
+    private String photoBase="/api/listings/";
+
+    // Public role switching must never grant access to normal reservations or files.
+    public synchronized StayService demoWorkspace(long ownerId) {
+        var copy=new StayService(notifier,ttl.toMinutes());
+        copy.prefix="trial_";
+        copy.photoBase="/api/trial/listings/";
+        copy.initStore(db,json,true);
+        if(copy.homes.get(13L).owner()==-1L) copy.rates.put(13L,rates.getOrDefault(13L,20));
+        copy.assignSeedHomes(ownerId);
+        copy.importCatalog(ownerId);
+        return copy;
+    }
+
 
     // Один экземпляр приложения. Снимок сохраняется под той же блокировкой, что и бронь.
     void initStore(org.springframework.jdbc.core.JdbcTemplate jdbc, com.fasterxml.jackson.databind.ObjectMapper mapper,
                    @Value("${app.demo:false}") boolean demo) {
         db=jdbc;
         json=mapper;
-        db.execute("create table if not exists stay_state (id integer primary key, payload text not null)");
-        db.execute("create table if not exists stay_favorites (uid bigint, listing_id bigint, added bigint not null, primary key(uid,listing_id))");
-        db.execute("create table if not exists stay_files (id varchar(36) primary key, booking_id varchar(32) not null, content bytea not null)");
-        var rows=db.queryForList("select payload from stay_state where id=1",String.class);
+        db.execute("create table if not exists "+prefix+"stay_state (id integer primary key, payload text not null)");
+        db.execute("create table if not exists "+prefix+"stay_favorites (uid bigint, listing_id bigint, added bigint not null, primary key(uid,listing_id))");
+        db.execute("create table if not exists "+prefix+"listing_photos (id varchar(36) primary key, listing_id bigint not null, content bytea not null)");
+        db.execute("create table if not exists "+prefix+"stay_files (id varchar(36) primary key, booking_id varchar(32) not null, content bytea not null)");
+        var rows=db.queryForList("select payload from "+prefix+"stay_state where id=1",String.class);
         if(!rows.isEmpty()){
             snapshot=rows.get(0);
             restore(snapshot);
@@ -601,7 +730,7 @@ public class StayService {
                 addresses.remove(14L);
             }
             snapshot=serialize();
-            db.update("insert into stay_state(id,payload) values (1,?)",snapshot);
+            db.update("insert into "+prefix+"stay_state(id,payload) values (1,?)",snapshot);
         }
     }
     @org.springframework.beans.factory.annotation.Autowired
@@ -611,8 +740,8 @@ public class StayService {
                     kg.hackbishkek.shortstay.repository.UserRepository users) {
         initStore(jdbc, mapper, demo);
         if (demo && !email.isBlank()) assignDemoHomes(email, users);
-        if (demo) {
-            var account = users.findByEmailIgnoreCase("admin@g");
+        if (demo && !email.isBlank()) {
+            var account = users.findByEmailIgnoreCase(email.trim());
             if (account.isPresent()) importCatalog(account.get().getId());
             else org.slf4j.LoggerFactory.getLogger(StayService.class).warn("Demo catalog owner not found");
         }
@@ -644,7 +773,11 @@ public class StayService {
             log.warn("Demo owner account missing");
             return;
         }
-        long owner = account.get().getId();
+        assignSeedHomes(account.get().getId());
+    }
+
+    private void assignSeedHomes(long owner) {
+        var log = org.slf4j.LoggerFactory.getLogger(StayService.class);
         int transferred = 0;
         for (long id = 1; id <= 14; id++) {
             Home home = homes.get(id);
@@ -657,12 +790,12 @@ public class StayService {
     }
     private void clearState(){
         listings.clear(); addresses.clear(); hostPhones.clear(); hostBlocked.clear();
-        bookings.clear(); homes.clear(); guestsByCode.clear(); chats.clear(); reviews.clear(); inboxes.clear();
+        bookings.clear(); homes.clear(); guestsByCode.clear(); chats.clear(); reviews.clear(); inboxes.clear(); rates.clear(); payments.clear(); feedback.clear();
     }
     private String serialize(){
         try {
             return json.writeValueAsString(new State(listings,addresses,hostPhones,hostBlocked,bookings,
-                homes,guestsByCode,chats,reviews,inboxes));
+                homes,guestsByCode,chats,reviews,inboxes,rates,payments,feedback));
         } catch(java.io.IOException e){throw new IllegalStateException(e);}
     }
     private void restore(String data){
@@ -672,6 +805,9 @@ public class StayService {
             listings.putAll(s.listings); addresses.putAll(s.addresses); hostPhones.putAll(s.phones);
             hostBlocked.putAll(s.blocks); bookings.putAll(s.bookings); homes.putAll(s.homes);
             guestsByCode.putAll(s.guests); chats.putAll(s.chats); reviews.putAll(s.reviews);
+            if(s.rates!=null) rates.putAll(s.rates);
+            if(s.payments!=null) payments.putAll(s.payments);
+            if(s.feedback!=null) feedback.putAll(s.feedback);
             if (s.inboxes != null) inboxes.putAll(s.inboxes); // Старые снимки H2 не содержат уведомлений.
         } catch(java.io.IOException e){throw new IllegalStateException(e);}
     }
@@ -679,8 +815,8 @@ public class StayService {
         if(db==null) return;
         try {
             String next=serialize();
-            if (db.update("update stay_state set payload=? where id=1 and payload=?",next,snapshot)!=1) {
-                snapshot=db.queryForObject("select payload from stay_state where id=1",String.class);
+            if (db.update("update "+prefix+"stay_state set payload=? where id=1 and payload=?",next,snapshot)!=1) {
+                snapshot=db.queryForObject("select payload from "+prefix+"stay_state where id=1",String.class);
                 throw new ResponseStatusException(HttpStatus.CONFLICT,"Состояние изменилось. Повторите действие.");
             }
             snapshot=next;
@@ -717,13 +853,13 @@ public class StayService {
             .sorted(Comparator.comparing(Booking::createdAt).reversed()).map(b->{
                 BookingView v=view(b.id());
                 return host ? new BookingView(v.id(),v.status(),v.secondsLeft(),b.forHost(),
-                        v.listing(),v.address(),v.hostPhone(),v.house(),v.ownListing()) : v;
+                        v.listing(),v.address(),v.hostPhone(),v.house(),v.ownListing(), v.settlement()) : v;
             }).toList();
     }
     private boolean hasReservedNights(long id) {
         LocalDate today = LocalDate.now(BISHKEK);
         return bookings.values().stream().anyMatch(b -> b.listingId()==id && b.checkOut().isAfter(today)
-                && (b.status()==BookingStatus.PENDING || b.status()==BookingStatus.CONFIRMED));
+                && (waiting(b) || b.status()==BookingStatus.CONFIRMED));
     }
 
     public enum ListingAction { HIDE, PUBLISH, DELETE }
@@ -747,7 +883,7 @@ public class StayService {
         expireOverdue();
         return listings.values().stream().filter(l->homes.get(l.id()).owner==uid && !homes.get(l.id()).deleted)
             .map(l->Map.<String,Object>of("listing",l,"home",homes.get(l.id()),"visible",visible(l.id()),
-                    "reserved",hasReservedNights(l.id()))).toList();
+                    "percent",rates.getOrDefault(l.id(),0),"blocks",hostBlocked.getOrDefault(l.id(),Set.of()),"reserved",hasReservedNights(l.id()))).toList();
     }
     public synchronized Map<Long,List<Double>> points(){
         Map<Long,List<Double>> result=new HashMap<>();
@@ -759,9 +895,22 @@ public class StayService {
         });
         return result;
     }
-    public synchronized Listing edit(Edit r,long uid,String name,String phone,GeoService geo){
+    public Listing edit(Edit r,long uid,String name,String phone,GeoService geo){
+        return edit(r,uid,name,phone,geo,null);
+    }
+
+    public synchronized byte[] listingPhoto(long id,String key){
+        Listing l=listing(id);
+        if (!l.photos().contains(photoBase+id+"/photos/"+key))
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        return db.queryForObject("select content from "+prefix+"listing_photos where listing_id=? and id=?",byte[].class,id,key);
+    }
+
+    public synchronized Listing edit(Edit r,long uid,String name,String phone,GeoService geo,byte[] jpeg){
         long id=r.id==null ? listings.values().stream().filter(l->l.imported()==null).mapToLong(Listing::id).max().orElse(0)+1 : r.id;
         if(r.id!=null) owner(id,uid);
+        if (r.percent != null && (r.percent < 0 || r.percent > 100 || r.percent % 1 != 0))
+            throw bad("Предоплата должна быть целым числом от 0 до 100%");
         if(clean(r.title).length()<4 || clean(r.title).length()>120 || clean(r.district).length()<2 ||
             clean(r.district).length()>60 || r.rooms<1 || r.rooms>20 || r.maxGuests<1 || r.maxGuests>30 ||
             r.weekdayPrice<300 || r.weekendPrice<300 || r.weekdayPrice>100000 || r.weekendPrice>100000 ||
@@ -771,7 +920,7 @@ public class StayService {
         var place=old!=null && old.place!=null && r.placeId.equals(old.place.id()) ? old.place : geo.resolve(r.placeId);
         expireOverdue();
         if(old!=null && !place.equals(old.place) && bookings.values().stream().anyMatch(b->b.listingId()==id &&
-            !b.checkOut().isBefore(LocalDate.now(BISHKEK)) && (b.status()==BookingStatus.CONFIRMED || b.status()==BookingStatus.PENDING)))
+            !b.checkOut().isBefore(LocalDate.now(BISHKEK)) && (b.status()==BookingStatus.CONFIRMED || waiting(b))))
             throw bad("У квартиры есть активные брони. Адрес менять нельзя");
         String photo=clean(r.photo);
         if(!photo.isEmpty() && (photo.length()>1000 || !photo.matches("https://[a-zA-Z0-9.-]+/[a-zA-Z0-9._~/?&=%+-]+")))
@@ -790,6 +939,12 @@ public class StayService {
         }
         if(r.workspace) amenities.add("Рабочее место");
         if(r.docsForAccounting) amenities.add("Документы для бухгалтерии");
+        String key=java.util.UUID.randomUUID().toString();
+        if(jpeg!=null){
+            if(!photo.isEmpty()) throw bad("Выберите либо файл, либо ссылку");
+            photo=photoBase+id+"/photos/"+key;
+            db.update("insert into "+prefix+"listing_photos(id,listing_id,content) values(?,?,?)",key,id,jpeg);
+        }
         Listing l=new Listing(id,clean(r.title),clean(r.district),r.rooms,r.maxGuests,r.weekdayPrice,r.weekendPrice,
             r.docsForAccounting,r.workspace,km,(int)Math.ceil(km*13),name,
             photo.isEmpty() ? (r.id==null ? List.of("/flats/0.jpg") : listings.get(id).photos()) : List.of(photo),List.copyOf(amenities),r.profile, r.id==null ? null : listings.get(id).imported());
@@ -797,8 +952,14 @@ public class StayService {
         homes.put(id,new Home(uid,place,clean(r.details),old!=null && old.hidden,false));
         addresses.put(id,place.name()+(clean(r.details).isEmpty()?"":", "+clean(r.details)));
         hostPhones.put(id,phone);
+        if (r.percent != null) rates.put(id,r.percent.intValue());
         hostBlocked.putIfAbsent(id,new HashSet<>());
-        persist();
+        try { persist(); }
+        catch(RuntimeException e){
+            if(jpeg!=null) db.update("delete from "+prefix+"listing_photos where id=?",key);
+            throw e;
+        }
+        if(!photo.isEmpty()) db.update("delete from "+prefix+"listing_photos where listing_id=? and id<>?",id,key);
         return l;
     }
     // При передаче квартиры прежний гость может стать её владельцем.
@@ -819,16 +980,16 @@ public class StayService {
     }
 
     public synchronized List<Listing> favorites(long uid) {
-        return db.queryForList("select listing_id from stay_favorites where uid=? order by added desc",Long.class,uid)
+        return db.queryForList("select listing_id from "+prefix+"stay_favorites where uid=? order by added desc",Long.class,uid)
             .stream().filter(this::visible).map(listings::get).toList();
     }
 
     public synchronized void favorite(long uid,long id,boolean add) {
         if (add) {
             listing(id);
-            if (db.queryForList("select listing_id from stay_favorites where uid=? and listing_id=?",Long.class,uid,id).isEmpty())
-                db.update("insert into stay_favorites(uid,listing_id,added) values(?,?,?)",uid,id,System.currentTimeMillis());
-        } else db.update("delete from stay_favorites where uid=? and listing_id=?",uid,id);
+            if (db.queryForList("select listing_id from "+prefix+"stay_favorites where uid=? and listing_id=?",Long.class,uid,id).isEmpty())
+                db.update("insert into "+prefix+"stay_favorites(uid,listing_id,added) values(?,?,?)",uid,id,System.currentTimeMillis());
+        } else db.update("delete from "+prefix+"stay_favorites where uid=? and listing_id=?",uid,id);
     }
 
     public synchronized List<Conversation> conversations(long uid) {
@@ -867,11 +1028,11 @@ public class StayService {
         if (!valid) throw bad("Содержимое файла не соответствует расширению");
         var file=new Attachment(java.util.UUID.randomUUID().toString(),name,type,bytes.length);
         String key=booking(code).id();
-        db.update("insert into stay_files(id,booking_id,content) values(?,?,?)",file.id(),key,bytes);
+        db.update("insert into "+prefix+"stay_files(id,booking_id,content) values(?,?,?)",file.id(),key,bytes);
         try {
             return writeLine(key,uid,clean(caption),file);
         } catch(RuntimeException e) {
-            db.update("delete from stay_files where id=?",file.id());
+            db.update("delete from "+prefix+"stay_files where id=?",file.id());
             throw e;
         }
     }
@@ -880,7 +1041,7 @@ public class StayService {
         chatInfo(code,uid);
         String key=booking(code).id();
         require(chats.getOrDefault(key,List.of()).stream().anyMatch(m->m.file()!=null && m.file().id().equals(id)));
-        return db.queryForObject("select content from stay_files where booking_id=? and id=?",byte[].class,key,id);
+        return db.queryForObject("select content from "+prefix+"stay_files where booking_id=? and id=?",byte[].class,key,id);
     }
 
     public synchronized List<Line> chat(String code,long uid,String message){

@@ -105,8 +105,8 @@ const blobs=new Map();
 async function fileUrl(file){
   if(!blobs.has(file.id)){
     const load=async()=>{
-      const res=await fetch(window.API_BASE+url+'/files/'+encodeURIComponent(file.id),
-        {headers:{Authorization:'Bearer '+account.token}});
+      const res=await fetch(apiUrl(url)+'/files/'+encodeURIComponent(file.id),
+        {headers:authHeaders()});
       if(!res.ok)throw Error('Не удалось получить файл');
       return URL.createObjectURL(new Blob([await res.arrayBuffer()],{type:file.type}));
     };

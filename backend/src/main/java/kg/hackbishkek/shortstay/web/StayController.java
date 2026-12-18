@@ -17,6 +17,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -38,7 +39,7 @@ import java.util.Map;
 
 public class StayController {
 
-    private final StayService service;
+    protected final StayService service;
     private final GeoService geo;
     private final JwtService jwt;
     private final HttpServletRequest http;
@@ -51,8 +52,8 @@ public class StayController {
         this.http=http;
         this.users=users;
     }
-    private record Actor(long id,String name,String phone){}
-    private Actor actor(){
+    protected record Actor(long id,String name,String phone){}
+    protected Actor actor(){
         String header=http.getHeader("Authorization");
         if(header!=null && header.startsWith("Bearer ")){
             try{
@@ -63,6 +64,26 @@ public class StayController {
             }catch(io.jsonwebtoken.JwtException | IllegalArgumentException | java.util.NoSuchElementException ignored){}
         }
         throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,"Войдите в аккаунт");
+    }
+
+    @PostMapping("/bookings/{code}/hold")
+    public Object hold(@PathVariable String code) {return service.settle(code,actor().id,false);}
+
+    @PostMapping("/bookings/{code}/arrive")
+    public Object arrive(@PathVariable String code) {return service.settle(code,actor().id,true);}
+
+    @PostMapping("/host/bookings/{code}/feedback")
+    public Object feedback(@PathVariable String code,@RequestBody StayService.Feedback input) {
+        return service.rateGuest(code,actor().id,input);
+    }
+
+    @GetMapping("/host/ratings")
+    public Object ratings() {return service.ratings(actor().id);}
+
+    public record Dispute(String reason, boolean resolve) {}
+    @PostMapping("/bookings/{code}/dispute")
+    public void dispute(@PathVariable String code,@RequestBody Dispute request){
+        service.dispute(code,actor().id,request.reason(),request.resolve());
     }
 
     @GetMapping("/session")
@@ -84,6 +105,21 @@ public class StayController {
         Actor a=actor();
         return service.edit(edit,a.id,a.name,a.phone,geo);
     }
+    @PostMapping(value="/host/listings/with-photo", consumes="multipart/form-data")
+    public Object editWithPhoto(@RequestPart("listing") StayService.Edit edit,
+            @RequestPart("file") org.springframework.web.multipart.MultipartFile file) throws java.io.IOException {
+        Actor a=actor();
+        return service.edit(edit,a.id,a.name,a.phone,geo,ListingPhoto.decode(file));
+    }
+
+    @GetMapping("/listings/{id}/photos/{key}")
+    public org.springframework.http.ResponseEntity<byte[]> photo(@PathVariable long id,@PathVariable String key){
+        return org.springframework.http.ResponseEntity.ok()
+                .header("X-Content-Type-Options","nosniff")
+                .contentType(org.springframework.http.MediaType.IMAGE_JPEG)
+                .body(service.listingPhoto(id,key));
+    }
+
     @GetMapping("/notifications")
     public List<StayService.Notice> notifications() {
         return service.notifications(actor().id);
@@ -147,6 +183,12 @@ public class StayController {
     }
     @GetMapping("/listings/{id}/reviews")
     public Object reviews(@PathVariable long id){return service.reviews(id);}
+
+    @GetMapping("/features")
+    public Map<String, Boolean> features(
+            @org.springframework.beans.factory.annotation.Value("${TRIAL_ENABLED:false}") String enabled) {
+        return Map.of("trial", "true".equalsIgnoreCase(enabled));
+    }
 
     @GetMapping("/health")
     public Map<String, String> health() {
@@ -249,7 +291,7 @@ public class StayController {
     @PostMapping("/host/bookings/{code}/confirm")
     public Booking confirm(@PathVariable String code) {
         service.host(code,actor().id);
-        return service.confirm(code);
+        return service.confirm(code).forHost();
     }
 
     @PostMapping("/host/bookings/{code}/decline")
@@ -278,6 +320,6 @@ public class StayController {
     @PutMapping("/host/listings/{id}/prices")
     public Listing prices(@PathVariable long id, @RequestBody PricesRequest request) {
         service.owner(id,actor().id);
-        return service.updatePrices(id, request.weekdayPrice(), request.weekendPrice());
+        return service.updatePrices(id, request.weekdayPrice(), request.weekendPrice(), request.percent());
     }
 }

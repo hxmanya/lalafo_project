@@ -109,6 +109,26 @@ class MarketplaceTest {
         assertEquals(1,open().reviews(1).size());
     }
 
+    @Test void prepaymentSetWhenPublishingAndPreservedOnEdit() {
+        var service=open();
+        var geo=new GeoService("",true);
+        geo.find("Эркиндик",true);
+        java.util.function.BiFunction<Long,Double,Listing> save=(id,pct)->service.edit(
+            new StayService.Edit(id,"Студия у парка","Центр",1,2,2500,2500,false,false,
+                "demo2","","",java.util.List.of(),null,pct),42,"Хозяин","0700123456",geo);
+        for(double bad : new double[]{-1, 100.1, 12.5, 101})
+            assertThrows(ResponseStatusException.class,()->save.apply(null,bad));
+        long id=save.apply(null,20.0).id();
+        var d=LocalDate.now(StayService.BISHKEK).plusDays(12);
+        assertEquals(20,open().quote(id,d,d.plusDays(2)).percent());
+        save.apply(id,null);
+        var booking=service.request(new BookingRequest(id,d,d.plusDays(2),1,"Гость","0700123456","",false),3);
+        assertEquals(1000,service.view(booking.id()).settlement().amount());
+        save.apply(id,0.0);
+        assertEquals(0,open().quote(id,d,d.plusDays(2)).percent());
+        assertEquals(20,service.view(booking.id()).settlement().percent());
+    }
+
     @Test void legacyListingNeedsHouseAndOwner(){
         var s=open();
         var geo=new GeoService("",true);
@@ -117,7 +137,7 @@ class MarketplaceTest {
         var edit=new StayService.Edit(14L,"Квартира в центре","Центр",2,3,2200,2500,
                 true,true,"demo2","этаж 3","",java.util.List.of("Стиральная машина"),
                 new kg.hackbishkek.shortstay.model.Listing.Profile(45,"Диван","3 из 5",null,0,
-                        "14:00","12:00",true,false,false,false,true,null,null,"Тишина после 22:00"));
+                        "14:00","12:00",true,false,false,false,true,null,null,"Тишина после 22:00"),25.0);
         assertThrows(ResponseStatusException.class,()->s.edit(edit,-1,"Хозяин","0700123456",geo));
         geo.find("Эркиндик",true);
         assertThrows(ResponseStatusException.class,()->s.edit(edit,7,"Другой","0700123456",geo));

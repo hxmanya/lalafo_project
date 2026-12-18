@@ -11,7 +11,7 @@ public record Quote(
         int nights,
         List<NightPrice> breakdown,
         int total,
-        boolean available
+        boolean available, int percent
 ) {
     public record NightPrice(LocalDate date, int price, boolean weekend) {
     }
